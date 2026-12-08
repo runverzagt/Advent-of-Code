@@ -1,0 +1,4 @@
+    Checking day6 v0.1.0 (/home/runverzagt/Projects/Advent-of-Code/2026/day6)
+error: could not compile `day6` (bin "day6") due to 1 previous error; 1 warning emitted
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `day6` (bin "day6" test) due to 1 previous error; 1 warning emitted
