@@ -10,7 +10,7 @@ fn main() {
 
     // println!("{}", input);
 
-    let result = first_star(input);
+    let result = second_star(input);
 
     println!("{}", result);
 }
@@ -27,44 +27,35 @@ fn first_star(input: String) -> u32 {
 
     // zero buttons is always 0; no need to include in sum
 
-    // one button
     for b in input.clone() {
+        // one button
         let value = 0;
         let output = apply(value, b);
-        if !posibilities.contains_key(&output) {
-            posibilities.insert(output, ());
-            println!("{:?}", output);
+
+        if add_result(&mut posibilities, output) {
             sum += output;
         }
-    }
 
-    // two buttons
-    for b in input.clone() {
         for c in input.clone() {
+            // two buttons
             let mut value = 0;
 
             value = apply(value, b);
             let output = apply(value, c);
 
-            if !posibilities.contains_key(&output) {
-                posibilities.insert(output, ());
+            if add_result(&mut posibilities, output) {
                 sum += output;
             }
-        }
-    }
 
-    // three buttons
-    for b in input.clone() {
-        for c in input.clone() {
             for d in input.clone() {
+                // three buttons
                 let mut value = 0;
 
                 value = apply(value, b);
                 value = apply(value, c);
                 let output = apply(value, d);
 
-                if !posibilities.contains_key(&output) {
-                    posibilities.insert(output, ());
+                if add_result(&mut posibilities, output) {
                     sum += output;
                 }
             }
@@ -73,6 +64,55 @@ fn first_star(input: String) -> u32 {
 
     println!("{:?}", posibilities);
     sum
+}
+
+fn second_star(input: String) -> u32 {
+    let mut sum: u32 = 0;
+    let mut posibilities:HashMap<u32, ()> = HashMap::new();
+        
+    println!("Starting second star");
+
+    // create array of buttons
+    let input: std::str::Split<'_, &str>= input.split(" ");
+
+    sum = build_branch(&input, &mut posibilities, sum);
+
+    sum
+}
+
+fn build_branch(ops: &std::str::Split<'_, &str>, posibilities: &mut HashMap<u32, ()>, value: u32) -> u32 {
+    let mut sum = 0;
+
+    println!("Starting new branch, value: {}", value);
+
+    // For each availible operation, try creating a branch
+    for b in ops.clone() {
+        print!("{} ", b);
+        let output = apply(value, b);
+        println!("This node's output is {}", output);
+
+        // "apply" only works if the result is <= 4 characters. otherwise this is a dead end
+        if output.to_string().len() <= 4 {
+            if add_result(posibilities, output) {
+                sum += output;
+                // If this is a new number, create a branch
+                sum += build_branch(ops, posibilities, output);
+            }
+        }
+    }
+
+    sum
+}
+
+// Adds the value to the map if it doesn't already exist. 
+// Returns true if the value didn't exist before
+fn add_result(map: &mut HashMap<u32, ()>, value: u32) -> bool{
+    let output = !map.contains_key(&value);
+    if output {
+        map.insert(value, ());
+    }
+
+    output
 }
 
 fn apply(value: u32, button: &str) -> u32{
@@ -146,5 +186,12 @@ mod tests {
         let input = String::from( "[9] [*9] [/2] [1->9] [oct] [bksp]");
         let result = first_star(input);
         assert_eq!(result, 4268);
+    }
+
+    #[test]
+    fn second_1() {
+        let input = String::from( "[9] [*9] [/2] [1->9] [oct] [bksp]");
+        let result = second_star(input);
+        assert_eq!(result, 35332647);
     }
 }
