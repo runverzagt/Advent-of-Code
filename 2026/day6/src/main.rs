@@ -1,10 +1,9 @@
 
 use std::fs::File;
-use std::hash::Hash;
 use std::io::prelude::*;
 use std::collections::HashMap;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 struct Node {
     id: u32,
     connections: Vec<u32>,
@@ -22,10 +21,7 @@ impl Node {
 
     fn add_connection(&mut self, link: u32) {
         self.connections.push(link);
-    }
-
-    fn num_connections(&self) -> usize {
-        self.connections.len()
+        // println!("{} {:?}", self.id, self.connections);
     }
 }
 
@@ -42,26 +38,34 @@ fn main() {
 }
 
 fn first_star(input: String) -> u32 {
-    let center: u32;
+    let mut center: u32 = 0;
 
     let mut nodes: HashMap<u32, Node> = HashMap::new();
 
     // create the nodes
+    println!("Creating nodes");
     for line in input.lines() {
         let mut parts = line.split("-");
         let source = parts.next().unwrap().parse::<u32>().unwrap();
         let dest = parts.next().unwrap().split(",").map(|i| i.parse::<u32>().unwrap());
 
-        nodes.insert(source, Node::new(source));
+        // Add the new node, if it doesn't exist already
+        if !nodes.contains_key(&source) {
+            nodes.insert(source, Node::new(source));
+        }
+
         for n in dest {
             // add a connection to this node
+            // println!("linking {} to {}", source, n);
             if let Some(x) = nodes.get_mut(&source) {
                 let mut temp = x.clone();
                 temp.add_connection(n);
                 *x = temp;
             }
+            // dbg!(nodes.get(&source));
 
             // add a connection to the other node
+            // println!("linking {} to {}", n, source);
             if nodes.contains_key(&n) {
                 if let Some(x) = nodes.get_mut(&n) {
                     let mut temp = x.clone();
@@ -69,14 +73,16 @@ fn first_star(input: String) -> u32 {
                     *x = temp;
                 }
             } else {
-                let mut temp = Node::new(source);
+                let mut temp = Node::new(n);
                 temp.add_connection(source);
                 nodes.insert(n, temp);
             }
+            // dbg!(nodes.get(&n));
         }
     }
 
     // find edges
+    println!("Finding edges");
     for node in nodes.clone().values() {
         // check for corners and edges
         if node.connections.len() == 2 || node.connections.len() == 3 {
@@ -84,48 +90,67 @@ fn first_star(input: String) -> u32 {
                 let mut temp = x.clone();
                 temp.distance_to_edge = Some(0);
                 *x = temp;
+                // println!("{} has distance {}", x.id, x.distance_to_edge.unwrap());
             }
             continue;
-        }
-        for neighbor in node.connections.clone() {
-            if nodes.get(&neighbor).unwrap().connections.len() == 3 {
-                if let Some(x) = nodes.get_mut(&node.id) {
-                    let mut temp = x.clone();
-                    temp.distance_to_edge = Some(1);
-                    *x = temp;
-                }
-            }
         }
     }
 
     // Calculate remaining distances
+    println!("Calculating distances");
     loop {
-        let mut done = true;
+        let mut done: bool = true;
+        // println!(" ");
 
         for node in nodes.clone().values() {
             // check the distance value of its neighbors 
+            // println!("id {} has neighbors {:?}", node.id, node.connections);
             for neighbor in node.connections.clone() {
+                // println!("id {} has distance {:?}", neighbor, nodes.get(&neighbor).unwrap().distance_to_edge);
                 match nodes.get(&neighbor).unwrap().distance_to_edge {
-                    None    => {}
+                    None    => { done = false; }
                     Some(x_dist) => {
+                        // If this node has no distance, we can at least give it one now
+                        if node.distance_to_edge.is_none() {
+                            if let Some(x) = nodes.get_mut(&node.id) {
+                                let mut temp = x.clone();
+                                temp.distance_to_edge = Some(x_dist+1);
+                                *x = temp;
+                                // println!("{} has distance {}", x.id, x.distance_to_edge.unwrap());
+                                done = false;
+                            }
+                        }
+
+                        // If this node already has a distance, see if this neighbor is closer
                         if node.distance_to_edge.is_some() && node.distance_to_edge.unwrap() > x_dist+1 {
                             if let Some(x) = nodes.get_mut(&node.id) {
                                 let mut temp = x.clone();
                                 temp.distance_to_edge = Some(x_dist+1);
                                 *x = temp;
+                                // println!("{} has distance {}", x.id, x.distance_to_edge.unwrap());
+                                done = false;
                             }
                         }
                     }
                 }
             }
         }
-
         if done {
             break;
         }
     }
 
     // find which one has the highest distance
+    println!("Finding highest");
+    let mut highest = 0;
+
+    for node in nodes.values() {
+        if node.distance_to_edge.unwrap() > highest {
+            center = node.id;
+            highest = node.distance_to_edge.unwrap();
+            println!("New furthest: {} at a distance of {}", center, highest);
+        }
+    }
 
     center
 }
@@ -146,4 +171,5 @@ mod tests {
         let output = first_star(input);
         assert_eq!(output, 6);
     }
+
 }
