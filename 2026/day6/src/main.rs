@@ -6,22 +6,42 @@ use std::collections::HashMap;
 #[derive(Clone, Debug)]
 struct Node {
     id: u32,
-    connections: Vec<u32>,
     distance_to_edge: Option<u32>,
+    connections: Vec<u32>,
 }
 
 impl Node {
     pub fn new(id: u32) -> Self {
         Node {
             id: id,
-            connections: Vec::new(),
             distance_to_edge: None,
+            connections: Vec::new(),
         }
     }
 
     fn add_connection(&mut self, link: u32) {
         self.connections.push(link);
-        // println!("{} {:?}", self.id, self.connections);
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Node2 {
+    id: u32,
+    up: Option<Box<Node2>>,
+    down: Option<Box<Node2>>,
+    left: Option<Box<Node2>>,
+    right: Option<Box<Node2>>,
+}
+
+impl Node2 {
+    fn new(id: u32) -> Self {
+        Node2 {
+            id: id,
+            up: None,
+            right: None,
+            down: None,
+            left: None,
+        }
     }
 }
 
@@ -32,14 +52,34 @@ fn main() {
 
     // println!("{}", input);
 
-    let result = first_star(input);
+    let result = second_star(input);
 
-    println!("{}", result);
+    println!("{:?}", result);
 }
 
 fn first_star(input: String) -> u32 {
     let mut center: u32 = 0;
 
+    let mut nodes = create_nodes(input);
+
+    let nodes = calc_distances(nodes);
+
+    // find which one has the highest distance
+    println!("Finding highest");
+    let mut highest = 0;
+
+    for node in nodes.values() {
+        if node.distance_to_edge.unwrap() > highest {
+            center = node.id;
+            highest = node.distance_to_edge.unwrap();
+            println!("New furthest: {} at a distance of {}", center, highest);
+        }
+    }
+
+    center
+}
+
+fn create_nodes(input: String) -> HashMap<u32, Node> {
     let mut nodes: HashMap<u32, Node> = HashMap::new();
 
     // create the nodes
@@ -96,6 +136,11 @@ fn first_star(input: String) -> u32 {
         }
     }
 
+    nodes
+}
+
+fn calc_distances(mut nodes: HashMap<u32, Node>) -> HashMap<u32, Node> {
+
     // Calculate remaining distances
     println!("Calculating distances");
     loop {
@@ -140,19 +185,63 @@ fn first_star(input: String) -> u32 {
         }
     }
 
-    // find which one has the highest distance
-    println!("Finding highest");
-    let mut highest = 0;
+    nodes
+}
 
-    for node in nodes.values() {
-        if node.distance_to_edge.unwrap() > highest {
-            center = node.id;
-            highest = node.distance_to_edge.unwrap();
-            println!("New furthest: {} at a distance of {}", center, highest);
+fn second_star(input: String) -> (u32, u32) {
+    let x = 0;
+    let y = 0;
+
+    let mut nodes = create_nodes(input);
+
+    // find corner
+    let mut nodes_iter = nodes.values();
+    let corner_id = loop {
+        let temp = nodes_iter.next().unwrap();
+        if temp.connections.len() == 2 {
+            break temp.id
+        }
+    };
+
+    //starting with the corner, find up and right for each node
+    let mut starting_id = corner_id;
+    let mut new_node = Box::new(Node2::new(starting_id));
+
+    new_node.up = Some(Box::new(Node2::new(nodes.get(&starting_id).unwrap().connections[0])));
+    new_node.right = Some(Box::new(Node2::new(nodes.get(&starting_id).unwrap().connections[1])));
+
+    let mut up_connections = nodes.get(&new_node.up.as_ref().unwrap().id).unwrap().connections.iter();
+    let mut right_connections = nodes.get(&new_node.right.as_ref().unwrap().id).unwrap().connections.iter();
+
+    let next_connection = loop{
+        let up_next = *up_connections.next().unwrap();
+        if loop { if up_next == *right_connections.next().unwrap() {break true;}} {
+            break up_next;
+        }
+    };
+
+    new_node.up.as_mut().unwrap().right = Some(Box::new(Node2::new(next_connection)));
+    new_node.right.as_mut().unwrap().up = new_node.up.as_ref().unwrap().right.clone();
+
+    let mut next_node = new_node;
+    // repeat, going up
+    loop {
+        let mut next_node = next_node.up.as_mut().unwrap();
+
+        if nodes.get(&next_node.id).unwrap().connections.len() > 2 {
+            let mut connections = nodes.get(&next_node.up.as_ref().unwrap().id).unwrap().connections.iter();
+            next_node.up = Some(Box::new(Node2::new(nodes.get(&starting_id).unwrap().connections[0])));
+            next_node.right = Some(Box::new(Node2::new(nodes.get(&starting_id).unwrap().connections[1])));
+
+            let mut up_connections = nodes.get(&new_node.up.as_ref().unwrap().id).unwrap().connections.iter();
+            let mut right_connections = nodes.get(&new_node.right.as_ref().unwrap().id).unwrap().connections.iter();
+        } else {
+            // This is the top node in this column. 
+            break;
         }
     }
 
-    center
+    (x, y)
 }
 
 #[cfg(test)]
@@ -169,6 +258,19 @@ mod tests {
 3-1
 8-3");
         let output = first_star(input);
+        assert_eq!(output, 6);
+    }
+
+    #[test]
+    fn second_1() {
+        let input = String::from("7-8
+6-9,8
+1-4,6
+5-7,6,2
+9-2,4
+3-1
+8-3");
+        let output = second_star(input, );
         assert_eq!(output, 6);
     }
 
