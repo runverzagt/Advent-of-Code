@@ -2,6 +2,7 @@
 use std::fs::File;
 use std::io::prelude::*;
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Debug)]
 struct Node {
@@ -27,10 +28,10 @@ impl Node {
 #[derive(Clone, Debug)]
 struct Node2 {
     id: u32,
-    up: Option<Box<Node2>>,
-    down: Option<Box<Node2>>,
-    left: Option<Box<Node2>>,
-    right: Option<Box<Node2>>,
+    up: Option<Arc<Mutex<Node2>>>,
+    down: Option<Arc<Mutex<Node2>>>,
+    left: Option<Arc<Mutex<Node2>>>,
+    right: Option<Arc<Mutex<Node2>>>,
 }
 
 impl Node2 {
@@ -205,13 +206,13 @@ fn second_star(input: String) -> (u32, u32) {
 
     //starting with the corner, find up and right for each node
     let mut starting_id = corner_id;
-    let mut new_node = Box::new(Node2::new(starting_id));
+    let mut new_node = Arc::new(Mutex::new(Node2::new(starting_id)));
 
-    new_node.up = Some(Box::new(Node2::new(nodes.get(&starting_id).unwrap().connections[0])));
-    new_node.right = Some(Box::new(Node2::new(nodes.get(&starting_id).unwrap().connections[1])));
+    new_node.lock().unwrap().up = Some(Arc::new(Mutex::new(Node2::new(nodes.get(&starting_id).unwrap().connections[0]))));
+    new_node.lock().unwrap().right = Some(Arc::new(Mutex::new(Node2::new(nodes.get(&starting_id).unwrap().connections[1]))));
 
-    let mut up_connections = nodes.get(&new_node.up.as_ref().unwrap().id).unwrap().connections.iter();
-    let mut right_connections = nodes.get(&new_node.right.as_ref().unwrap().id).unwrap().connections.iter();
+    let mut up_connections = nodes.get(&new_node.lock().unwrap().up.unwrap().lock().unwrap().id).unwrap().connections.iter();
+    let mut right_connections = nodes.get(&new_node.lock().unwrap().right.unwrap().lock().unwrap().id).unwrap().connections.iter();
 
     let next_connection = loop{
         let up_next = *up_connections.next().unwrap();
@@ -220,21 +221,39 @@ fn second_star(input: String) -> (u32, u32) {
         }
     };
 
-    new_node.up.as_mut().unwrap().right = Some(Box::new(Node2::new(next_connection)));
-    new_node.right.as_mut().unwrap().up = new_node.up.as_ref().unwrap().right.clone();
+    new_node.lock().unwrap().up.unwrap().lock().unwrap().right = Some(Arc::new(Mutex::new(Node2::new(next_connection))));
+    new_node.lock().unwrap().right.unwrap().lock().unwrap().up = new_node.lock().unwrap().up.unwrap().lock().unwrap().right.clone();
+    new_node.lock().unwrap().up.unwrap().lock().unwrap().down = Some(new_node.clone());
 
     let mut next_node = new_node;
     // repeat, going up
     loop {
-        let mut next_node = next_node.up.as_mut().unwrap();
+        let mut next_node = next_node.lock().unwrap().up.unwrap();
 
-        if nodes.get(&next_node.id).unwrap().connections.len() > 2 {
-            let mut connections = nodes.get(&next_node.up.as_ref().unwrap().id).unwrap().connections.iter();
-            next_node.up = Some(Box::new(Node2::new(nodes.get(&starting_id).unwrap().connections[0])));
-            next_node.right = Some(Box::new(Node2::new(nodes.get(&starting_id).unwrap().connections[1])));
+        if nodes.get(&next_node.lock().unwrap().id).unwrap().connections.len() > 2 {
+            // find the connections to this node
+            let mut connections = nodes.get(&next_node.lock().unwrap().id).unwrap().connections.iter();
+            let mut next_up: &u32;
+            let mut next_right: &u32;
+            for i in connections {
+                if nodes.get(i).unwrap().connections.len() == 3 {
+                    if next_node.lock().unwrap().down.unwrap().lock().unwrap().id != *i {
+                        next_up = i;
+                    }
+                } else {
+                    next_right = i;
+                }
+            }
 
-            let mut up_connections = nodes.get(&new_node.up.as_ref().unwrap().id).unwrap().connections.iter();
-            let mut right_connections = nodes.get(&new_node.right.as_ref().unwrap().id).unwrap().connections.iter();
+            // decide which one is up
+            new_node.lock().unwrap().up.unwrap().lock().unwrap().right = Some(Arc::new(Mutex::new(Node2::new(next_connection))));
+            // and make right the other
+            // assign the top-right
+            next_node.up = Some(Arc::new(Node2::new(nodes.get(&starting_id).unwrap().connections[0])));
+            next_node.right = Some(Arc::new(Node2::new(nodes.get(&starting_id).unwrap().connections[1])));
+
+            let mut up_connections = nodes.get(&next_node.up.as_ref().unwrap().id).unwrap().connections.iter();
+            let mut right_connections = nodes.get(&next_node.right.as_ref().unwrap().id).unwrap().connections.iter();
         } else {
             // This is the top node in this column. 
             break;
