@@ -402,23 +402,25 @@ fn second_star(input: String, ref1: Marker, ref2: Marker, ref3: Marker, search_i
         let mut starting_node = next_node;
         // for each column
         loop {
-            if node_vec[next_node].right.is_some() {
-                print!("{}-", node_vec[next_node].id);
-                if !columns_done {columns += 1;}
-                next_node = node_vec[next_node].right.unwrap()
+            if node_vec[next_node].left.is_none() {
+                print!("{:>4}-", node_vec[next_node].id);
+            } else if node_vec[next_node].right.is_some() {
+                print!("{:->4}-", node_vec[next_node].id);
             } else {
-                print!("{}\n", node_vec[next_node].id);
+                print!("{:>4}\n", node_vec[next_node].id);
                 if !columns_done {columns += 1;}
                 break;
             }
+            if !columns_done {columns += 1;}
+            next_node = node_vec[next_node].right.unwrap()
         }
         columns_done = true;
         if node_vec[starting_node].down.is_some() {
             for i in 1..=columns {
                 if i == columns {
-                    print!("|\n");
+                    print!("  |\n");
                 } else {
-                    print!("| ");
+                    print!("  |  ");
                 }
             }
             next_node = node_vec[starting_node].down.unwrap()
@@ -432,6 +434,11 @@ fn second_star(input: String, ref1: Marker, ref2: Marker, ref3: Marker, search_i
     let (offset_x, offset_y) = loop{
         // Get offset
         let (x1, y1) = get_coord(ref1.id, &node_vec);
+        // if the offsets would be negative, we know this arrangement is impossible
+        if ref1.coord.0 < x1 || ref1.coord.1 < y1 {
+            rotate_clockwise(&mut node_vec);
+            continue;
+        } 
         let offset_x = ref1.coord.0 - x1;
         let offset_y = ref1.coord.1 - y1;
 
@@ -473,7 +480,6 @@ fn second_star(input: String, ref1: Marker, ref2: Marker, ref3: Marker, search_i
 }
 
 fn add_node(input: u32, list: &mut Vec<Node2>) -> usize {
-
     println!("Adding node {}", input);
     let list_idx = list.len();
 
