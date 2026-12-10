@@ -47,6 +47,11 @@ impl Node2 {
     }
 }
 
+struct Marker {
+    id: u32,
+    coord: (u32, u32)
+}
+
 fn main() {
     let mut input = String::new();
     let mut _file = File::open("input").unwrap()
@@ -54,7 +59,11 @@ fn main() {
 
     // println!("{}", input);
 
-    let result = second_star(input);
+    let m1 = Marker{id: 1, coord: (47,30)};
+    let m2 = Marker{id: 2, coord: (29,59)};
+    let m3 = Marker{id: 3, coord: (56,35)};
+
+    let result = second_star(input, m1, m2, m3, 2026);
 
     println!("{:?}", result);
 }
@@ -190,7 +199,7 @@ fn calc_distances(mut nodes: HashMap<u32, Node>) -> HashMap<u32, Node> {
     nodes
 }
 
-fn second_star(input: String) -> (u32, u32) {
+fn second_star(input: String, ref1: Marker, ref2: Marker, ref3: Marker, search_id: u32) -> (u32, u32) {
     let x = 0;
     let y = 0;
 
@@ -253,80 +262,98 @@ fn second_star(input: String) -> (u32, u32) {
     loop {
         // repeat, going up
         loop {
-            println!("LOOP for {:?}", node_vec[next_node].id);
-            if nodes.get(&node_vec[next_node].id).unwrap().connections.len() == 3 {
-                let connections = nodes.get(&node_vec[next_node].id).unwrap().connections.iter();
+
+            println!("\nLOOP for {:?}", node_vec[next_node]);
+            // find the connections to this node
+            let connections = nodes.get(&node_vec[next_node].id).unwrap().connections.iter();
+
+            // decide which one is up, if there isn't an up already
+            if node_vec[next_node].up.is_none() {
+                println!("picking up");
+                let mut next_up: Option<u32> = None;
                 for i in connections {
-                    println!("decide which one is up - {:?}", i);
+                    println!("{} has neighbors {:?}", i, nodes.get(&i).unwrap().connections);
+                    // if the current node has 2 or 3 neighbors, up must also have 2 or 3 neighbors
+                    if nodes.get(&node_vec[next_node].id).unwrap().connections.len() == 2 || 
+                        nodes.get(&node_vec[next_node].id).unwrap().connections.len() == 3 {
+                        if nodes.get(&i).unwrap().connections.len() == 2 ||
+                        nodes.get(&i).unwrap().connections.len() == 3{
+                        } else {
+                            continue;
+                        }
+                    }
+                    // println!("decide which one is up - {:?}", i);
                     if (node_vec[next_node].down.is_none() || node_vec[next_node].down.is_some_and(|n| node_vec[n].id != *i)) &&
                         (node_vec[next_node].right.is_none() || node_vec[next_node].right.is_some_and(|n| node_vec[n].id != *i)) &&
                         (node_vec[next_node].left.is_none() || node_vec[next_node].left.is_some_and(|n| node_vec[n].id != *i)) {
                         next_up = Some(*i);
                     }
                 }
-            }
-            if nodes.get(&node_vec[next_node].id).unwrap().connections.len() > 3 {
-                println!("LOOP for {:?}", node_vec[next_node]);
-                // find the connections to this node
-                let connections = nodes.get(&node_vec[next_node].id).unwrap().connections.iter();
 
-                // decide which one is up, if there isn't an up already
-                if node_vec[next_node].up.is_none() {
-                    let mut next_up: Option<u32> = None;
-                    for i in connections {
-                        println!("decide which one is up - {:?}", i);
-                        if (node_vec[next_node].down.is_none() || node_vec[next_node].down.is_some_and(|n| node_vec[n].id != *i)) &&
-                            (node_vec[next_node].right.is_none() || node_vec[next_node].right.is_some_and(|n| node_vec[n].id != *i)) &&
-                            (node_vec[next_node].left.is_none() || node_vec[next_node].left.is_some_and(|n| node_vec[n].id != *i)) {
-                            next_up = Some(*i);
-                        }
+                // Assign them
+                println!("Setting up - {:?}", next_up.unwrap());
+                node_vec[next_node].up = Some(add_node(next_up.unwrap(), &mut node_vec));
+                let up_idx = node_vec[next_node].up.unwrap();
+                node_vec[up_idx].down = Some(next_node);
+            }
+            let up_idx = node_vec[next_node].up.unwrap();
+
+            // decide the top-right, assuming we aren't on the last column
+            if node_vec[next_node].right.is_some() {
+                let right_idx = node_vec[next_node].right.unwrap();
+                let up_connections = nodes.get(&node_vec[node_vec[next_node].up.unwrap()].id).unwrap().connections.clone();
+                let right_connections = nodes.get(&node_vec[node_vec[next_node].right.unwrap()].id ).unwrap().connections.clone();
+
+                let mut next_connection= None;
+                println!("picking topright");
+                println!("up collection-{:?}", up_connections);
+                println!("right collection-{:?}", right_connections);
+                for up_next in up_connections {
+                println!("up-{:?}", up_next);
+                    // ignore the current node
+                    if up_next == node_vec[next_node].id {
+                        continue;
                     }
 
-                    // Assign them
-                    node_vec[next_node].up = Some(add_node(next_up.unwrap(), &mut node_vec));
-                    let up_idx = node_vec[next_node].up.unwrap();
-                    node_vec[up_idx].down = Some(next_node);
-                }
-                let up_idx = node_vec[next_node].up.unwrap();
-                let right_idx = node_vec[next_node].right.unwrap();
-
-                // decide the top-right, assuming we aren't on the last column
-                if node_vec[next_node].right.is_some() {
-                    println!("node {} is up-right", node_vec[node_vec[next_node].up.unwrap()].id);
-                    let mut up_connections = nodes.get(&node_vec[node_vec[next_node].up.unwrap()].id).unwrap().connections.clone();
-                    let mut right_connections = nodes.get(&node_vec[node_vec[next_node].right.unwrap()].id ).unwrap().connections.clone();
-
-                    let mut next_connection= None;
-                    for up_next in up_connections {
-                        // ignore the current node
-                        if up_next == node_vec[new_node].id {
-                            continue;
+                    // Find this up neighbor in right's neighbors
+                    for right_next in right_connections.clone() {
+                        println!("right-{:?}", right_next);
+                        if right_next == up_next {
+                            next_connection = Some(up_next);
                         }
+                    }
+                };
 
-                        // Find this up neighbor in right's neighbors
-                        for right_next in &right_connections { 
-                            if right_next == &up_next {
-                                next_connection = Some(up_next);
-                                break;
-                            }
-                        }
-                    };
-
-                    // Assign it
-                    node_vec[up_idx].right = Some(add_node(next_connection.unwrap(), &mut node_vec));
-                    let up_right_idx = node_vec[up_idx].right.unwrap();
-                    node_vec[up_right_idx].left = node_vec[next_node].up;
-                    node_vec[right_idx].up = node_vec[up_idx].right;
-                    node_vec[up_right_idx].down = node_vec[next_node].right;
-                }
-            } else {
-                // This is the top node in this column, so we can break
-                break;
+                // Assign it
+                println!("Setting topright - {:?}", next_connection.unwrap());
+                let up_right_idx = add_node(next_connection.unwrap(), &mut node_vec);
+                node_vec[up_idx].right = Some(up_right_idx);
+                node_vec[up_right_idx].left = node_vec[next_node].up;
+                node_vec[right_idx].up = node_vec[up_idx].right;
+                node_vec[up_right_idx].down = node_vec[next_node].right;
+                println!("{:?}", node_vec[up_right_idx]);
             }
 
+            println!("Last node: {:?}", node_vec[next_node]);
             // increment next node
             next_node = node_vec[next_node].up.unwrap();
+            println!("Next node: {:?}", node_vec[next_node]);
+
+            // See if we have reached the top
+            let connections = nodes.get(&node_vec[next_node].id).unwrap().connections.iter();
+            println!("Connections: {:?}", connections);
+            if connections.len() == 4 {
+                // definetly not top
+            } else if connections.len() == 3 {
+                if (node_vec[next_node].left.is_some() && node_vec[next_node].right.is_some() ) {
+                    break;
+                }
+            } else {
+                // two connections, so definetly at top
+                break;
+            }
         }
+        println!("Reached the top");
 
         // We reached the top, go to the bottom node of the next column
         if top_right_corner == None {
@@ -349,9 +376,10 @@ fn second_star(input: String) -> (u32, u32) {
             // decide which one is right
             let mut next_up: Option<u32> = None;
             for i in connections {
-                println!("decide which one is up - {:?}", i);
+                // println!("decide which one is up - {:?}", i);
                 if (node_vec[next_node].down.is_none() || node_vec[next_node].down.is_some_and(|n| node_vec[n].id != i)) &&
                     (node_vec[next_node].right.is_none() || node_vec[next_node].right.is_some_and(|n| node_vec[n].id != i)) &&
+                    (node_vec[next_node].up.is_none() || node_vec[next_node].up.is_some_and(|n| node_vec[n].id != i)) &&
                     (node_vec[next_node].left.is_none() || node_vec[next_node].left.is_some_and(|n| node_vec[n].id != i)) {
                     next_up = Some(i);
                 }
@@ -362,7 +390,7 @@ fn second_star(input: String) -> (u32, u32) {
             node_vec[right_idx].left = Some(next_node);
         }
     }
-    println!("{:?}", node_vec);
+    // println!("{:?}", node_vec);
 
     // Print out the net
     let mut next_node = top_right_corner.unwrap();
@@ -399,7 +427,49 @@ fn second_star(input: String) -> (u32, u32) {
         }
     }
 
-    (x, y)
+    // keep rotating the grid until all coordinates are in the correct place
+    
+    let (offset_x, offset_y) = loop{
+        // Get offset
+        let (x1, y1) = get_coord(ref1.id, &node_vec);
+        let offset_x = ref1.coord.0 - x1;
+        let offset_y = ref1.coord.1 - y1;
+
+        // manipulate grid
+        let (x2, y2) = get_coord(ref2.id, &node_vec);
+        if x2+offset_x == ref2.coord.0 && y2+offset_y == ref2.coord.1 {
+            // move on
+        } else {
+            // Figure out how to maniputlate the grid to make it work
+
+            // right column wrong row means mirror vert
+            if y2+offset_y == ref2.coord.1 {
+                mirror_vert(&mut node_vec);
+            } else
+            // vise versa
+            if x2+offset_x == ref2.coord.0 {
+                mirror_horiz(&mut node_vec);
+            } 
+            // Otherwise, just rotate and try again
+            else {
+                rotate_clockwise(&mut node_vec);
+            }
+            continue;
+        }
+
+        // verify
+        let (x2, y2) = get_coord(ref3.id, &node_vec);
+        if x2+offset_x == ref3.coord.0 && y2+offset_y == ref3.coord.1 {
+            // move on
+            break (offset_x, offset_y)
+        } else {
+            println!("VALIDATION FAILED");
+            break (offset_x, offset_y)
+        }
+    };
+
+    let (x,y) = get_coord(search_id, &node_vec);
+    (x+offset_x, y+offset_y)
 }
 
 fn add_node(input: u32, list: &mut Vec<Node2>) -> usize {
@@ -410,6 +480,71 @@ fn add_node(input: u32, list: &mut Vec<Node2>) -> usize {
     list.push(Node2::new(input));
 
     list_idx
+}
+
+fn get_coord(id: u32, list: &Vec<Node2>) -> (u32, u32) {
+    let mut bottom_left = 0;
+    let mut x = 0;
+    let mut y = 0;
+    for node_idx in 0..list.len() {
+        if list[node_idx].down.is_none() && list[node_idx].left.is_none() {
+            bottom_left = node_idx;
+        }
+    }
+
+    let mut curr_node = bottom_left;
+    loop {
+        let left_node = curr_node;
+        loop {
+            if list[curr_node].id == id {
+                return (x,y);
+            }
+            if list[curr_node].right.is_none() {
+                break;
+            }
+            curr_node = list[curr_node].right.unwrap();
+            x += 1;
+        }
+        curr_node = list[left_node].up.unwrap();
+        y += 1;
+        x = 0;
+    }
+}
+
+fn mirror_horiz(list: &mut Vec<Node2>) {
+    for node in list {
+        let temp_node = node.clone();
+        node.left = temp_node.right;
+        node.right = temp_node.left;
+    }
+}
+
+fn mirror_vert(list: &mut Vec<Node2>) {
+    for node in list {
+        let temp_node = node.clone();
+        node.up = temp_node.down;
+        node.down = temp_node.up;
+    }
+}
+
+fn rotate_clockwise(list: &mut Vec<Node2>) {
+    for node in list {
+        let temp_node = node.clone();
+        node.up = temp_node.left;
+        node.left = temp_node.down;
+        node.down = temp_node.right;
+        node.right = temp_node.up;
+    }
+}
+
+fn rotate_counterclockwise(list: &mut Vec<Node2>) {
+    for node in list {
+        let temp_node = node.clone();
+        node.up = temp_node.right;
+        node.right = temp_node.down;
+        node.down = temp_node.left;
+        node.left = temp_node.up;
+    }
 }
 
 #[cfg(test)]
@@ -438,8 +573,11 @@ mod tests {
 9-2,4
 3-1
 8-3");
-        let output = second_star(input, );
-        assert_eq!(output, (0,0));
+        let m1 = Marker{id: 1, coord: (11,20)};
+        let m2 = Marker{id: 2, coord: (10,22)};
+        let m3 = Marker{id: 3, coord: (12,20)};
+        let output = second_star(input, m1, m2, m3, 7);
+        assert_eq!(output, (12,22));
     }
 
 }
